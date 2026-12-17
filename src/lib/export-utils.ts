@@ -454,6 +454,13 @@ function buildPdfBodyHtml(content: string): string {
       continue;
     }
 
+    const imageMatch = line.match(/^!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)$/);
+    if (imageMatch) {
+      closeList();
+      chunks.push(`<figure data-pdf-section style="margin:18px auto 22px;text-align:center;break-inside:avoid;"><img src="${escapeHtml(imageMatch[2])}" alt="${escapeHtml(imageMatch[1])}" crossorigin="anonymous" style="display:block;max-width:92%;max-height:105mm;margin:0 auto;object-fit:contain;"/><figcaption style="margin-top:6px;font-size:10pt;font-style:italic;">${escapeHtml(imageMatch[1])}</figcaption></figure>`);
+      continue;
+    }
+
     if (line.startsWith("### ")) {
       closeList();
       chunks.push(`<h3 data-pdf-section style="font-size:14pt;margin:14px 0 8px;break-inside:avoid;">${applyInlineBold(line.replace(/^###\s*/, ""))}</h3>`);

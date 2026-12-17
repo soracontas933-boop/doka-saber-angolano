@@ -185,7 +185,7 @@ export function getReferenciasParaDisciplina(disciplina: string): ReferenciaReal
  */
 export function formatarReferenciasParaPrompt(refs: ReferenciaReal[]): string {
   return refs
-    .map((r) => `- ${r.apa} [Citação: (${r.autor}, ${r.ano}, ${r.paginaExemplo})]`)
+    .map((r) => `- ${r.apa} [Citação segura: (${r.autor}, ${r.ano}) — página não incluída sem verificação]`)
     .join("\n");
 }
 

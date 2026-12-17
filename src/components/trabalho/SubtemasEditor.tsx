@@ -13,6 +13,8 @@ export interface Subtema {
   tipo: "introducao" | "capitulo" | "conclusao" | "bibliografia";
   descricao?: string;
   conteudo: string;
+  imagemUrl?: string;
+  imagemLegenda?: string;
   status: "pendente" | "gerando" | "gerado";
 }
 

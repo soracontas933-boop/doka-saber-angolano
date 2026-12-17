@@ -5,6 +5,7 @@ import EditableSection, { type EditedSection } from "./EditableSection";
 import FloatingToolbar from "./FloatingToolbar";
 import { parseTrabalhoSections, renderMarkdownToHTML } from "@/lib/trabalho-parser";
 import type { CoverPageData } from "@/lib/export-utils";
+import WikimediaImagePicker from "./WikimediaImagePicker";
 
 interface TrabalhoCompletoProps {
   conteudo: string;
@@ -94,6 +95,24 @@ const TrabalhoCompleto: React.FC<TrabalhoCompletoProps> = ({ conteudo, coverData
               titulo={section.titulo}
               html={renderMarkdownToHTML(section.conteudo)}
               tipo={section.tipo}
+            />
+          )}
+          {section.tipo === "capitulo" && onContentChange && (
+            <WikimediaImagePicker
+              title={section.titulo}
+              content={section.conteudo}
+              discipline={coverData.disciplina || "Educação"}
+              className={coverData.classe || ""}
+              onInsert={(markdown) => {
+                const updatedParts = sections.map((item, itemIndex) => {
+                  const edited = editedSections.get(itemIndex);
+                  const title = edited?.titulo || item.titulo;
+                  const body = edited?.html || item.conteudo;
+                  const nextBody = itemIndex === index ? `${body}\n\n${markdown}` : body;
+                  return `## ${title}\n\n${nextBody}`;
+                });
+                onContentChange(updatedParts.join("\n\n"));
+              }}
             />
           )}
         </PaginaA4>

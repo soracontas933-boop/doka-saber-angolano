@@ -16,12 +16,16 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { useFeatureFlags } from "@/hooks/use-feature-flags";
 import { generateWithGroq, generateImageUrl, imagePrompts, prompts, DOKA_SYSTEM_PROMPT } from "@/lib/ai-service";
-import { validarBibliografia } from "@/lib/referencias-reais";
 import { exportToWord, exportToPDF, type CoverPageData } from "@/lib/export-utils";
 import { exportMultiPagePdf } from "@/lib/multi-page-pdf";
 import TrabalhoCompleto from "@/components/trabalho/TrabalhoCompleto";
 import SubtemasEditor, { type Subtema } from "@/components/trabalho/SubtemasEditor";
 import { saveProject } from "@/lib/save-project";
+import {
+  startTrabalhoGenerationJob,
+  subscribeTrabalhoGeneration,
+  type TrabalhoGenerationSnapshot,
+} from "@/lib/trabalho-generation-job";
 
 const disciplinas = [
   "Português", "Matemática", "História", "Geografia", "Biologia",
@@ -79,7 +83,23 @@ const TrabalhoPage = () => {
   const [subtemas, setSubtemas] = useState<Subtema[]>([]);
   const [resultadoCompilado, setResultadoCompilado] = useState<string | null>(null);
   const [capaImageUrl, setCapaImageUrl] = useState<string | null>(null);
+  const [jobId, setJobId] = useLocalStorage("doka_trabalho_generation_job", "");
   const [editMode, setEditMode] = useState(false);
+
+  useEffect(() => {
+    if (!jobId) return;
+    return subscribeTrabalhoGeneration(jobId, (snapshot: TrabalhoGenerationSnapshot) => {
+      setSubtemas(snapshot.subtemas);
+      setEtapa(snapshot.etapa);
+      setLoading(snapshot.status === "running");
+      if (snapshot.status === "completed") {
+        toast.success("A geração do trabalho terminou. Podes compilar o documento.");
+      }
+      if (snapshot.status === "failed") {
+        toast.error(snapshot.error || "A geração do trabalho falhou");
+      }
+    });
+  }, [jobId]);
 
   // Object URL for the uploaded school logo (used on cover header)
   const logoEscolaUrl = useMemo(
@@ -183,82 +203,30 @@ const TrabalhoPage = () => {
     }
   };
 
-  // Phase 2: Generate one subtema
-  const handleGenerateOne = async (id: string) => {
-    const index = subtemas.findIndex((s) => s.id === id);
-    if (index === -1) return;
-
-    const sub = subtemas[index];
-    setSubtemas((prev) => prev.map((s) => (s.id === id ? { ...s, status: "gerando" } : s)));
-    setLoading(true);
-    setEtapa(`A gerar: ${sub.titulo}...`);
-
-    try {
-      // Build context from previously generated subtemas
-      const capitulos = subtemas.filter((s) => s.status === "gerado" && s.id !== id);
-      const contexto = capitulos.map((s) => `${s.titulo}: ${s.conteudo.substring(0, 200)}`).join("\n");
-
-      // Find bibliography content if already generated
-      const bibSubtema = subtemas.find((s) => s.tipo === "bibliografia" && s.status === "gerado");
-      const bibliografia = bibSubtema?.conteudo || undefined;
-
-      const prompt = prompts.subtema({
-        temaGeral: tema,
-        tituloSubtema: sub.titulo,
-        tipoSubtema: sub.tipo,
-        disciplina: disciplina || "Geral",
-        classe: classe || "10ª Classe",
-        posicao: index + 1,
-        totalSubtemas: subtemas.length,
-        contexto: contexto || undefined,
-        bibliografia,
-        incluirCitacoes: trabalhoSettings.incluirCitacoes,
-      });
-
-      const conteudo = await generateWithGroq(DOKA_SYSTEM_PROMPT, prompt, 6000, 0.7);
-
-      // Validate bibliography against real references
-      let conteudoFinal = conteudo;
-      if (sub.tipo === "bibliografia") {
-        conteudoFinal = validarBibliografia(conteudo, disciplina || "Geral");
-      }
-
-      setSubtemas((prev) =>
-        prev.map((s) => (s.id === id ? { ...s, conteudo: conteudoFinal, status: "gerado" } : s))
-      );
-      toast.success(`"${sub.titulo}" gerado!`);
-    } catch (err) {
-      setSubtemas((prev) =>
-        prev.map((s) => (s.id === id ? { ...s, status: "pendente" } : s))
-      );
-      console.error("Erro ao gerar subtema:", err);
-      toast.error(`Erro ao gerar "${sub.titulo}"`);
-    } finally {
-      setLoading(false);
-      setEtapa("");
-    }
-  };
-
-  // Generate all pending subtemas sequentially (bibliography first for real citations)
-  const handleGenerateAll = async () => {
-    const pendentes = subtemas.filter((s) => s.status !== "gerado");
-    if (pendentes.length === 0) {
+  // Phase 2: the job runs outside the page and survives route changes.
+  const startGeneration = (onlyId?: string) => {
+    const selected = onlyId
+      ? subtemas.map((subtema) => subtema.id === onlyId ? { ...subtema, status: "pendente" as const } : subtema)
+      : subtemas;
+    if (!selected.some((subtema) => subtema.status !== "gerado")) {
       toast.info("Todos os subtemas já foram gerados");
       return;
     }
-
-    // Generate bibliography first so citations in other sections can reference it
-    const bibPendente = pendentes.find((s) => s.tipo === "bibliografia");
-    if (bibPendente) {
-      await handleGenerateOne(bibPendente.id);
-    }
-
-    // Then generate the rest in order
-    const restantes = pendentes.filter((s) => s.id !== bibPendente?.id);
-    for (const sub of restantes) {
-      await handleGenerateOne(sub.id);
-    }
+    const newJobId = startTrabalhoGenerationJob({
+      tema,
+      disciplina: disciplina || "Geral",
+      classe: classe || "10ª Classe",
+      paginas,
+      elementosVisuais,
+      incluirCitacoes: trabalhoSettings.incluirCitacoes,
+    }, selected);
+    setJobId(newJobId);
+    setLoading(true);
+    setEtapa("A iniciar a geração...");
   };
+
+  const handleGenerateOne = async (id: string) => startGeneration(id);
+  const handleGenerateAll = async () => startGeneration();
 
   // Phase 3: Compile
   const handleCompile = async () => {
@@ -724,7 +692,7 @@ const TrabalhoPage = () => {
                 <div>
                   <Label className="text-foreground text-xs font-medium">Citações bibliográficas</Label>
                   <p className="text-[10px] md:text-[11px] text-muted-foreground mt-0.5">
-                    Inclui citações inline (Apelido, Ano, p. X) ao longo do texto.
+                    Inclui citações inline (Apelido, Ano); páginas só aparecem quando verificadas.
                   </p>
                 </div>
               </div>

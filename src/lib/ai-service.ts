@@ -249,6 +249,8 @@ export async function generateImageAI(prompt: string, width = 800, height = 600)
 export const imagePrompts = {
   capaTrabaho: (titulo: string, disciplina: string) =>
     `Educational cover page illustration for school assignment about ${titulo}, subject ${disciplina}, Angola education system, minimalist design, blue and white colors, clean academic style, no text`,
+  trabalhoSubtema: (tema: string, subtema: string, disciplina: string) =>
+    `Educational reference illustration about ${subtema}, within the broader topic ${tema}, subject ${disciplina}, Angola context when relevant, accurate visual concepts, clean academic textbook style, informative composition, no words, no labels, no watermark`,
   resumo: (tema: string) =>
     `Simple educational illustration representing ${tema}, colorful diagram style, memory aid visual, Angola school context, flat design, bright colors`,
   flashcard: (conceito: string) =>
@@ -500,6 +502,8 @@ Retorna em JSON:
     contexto?: string;
     bibliografia?: string;
     incluirCitacoes?: boolean;
+    palavrasMinimas?: number;
+    elementosVisuais?: number;
   }) => {
     const refsReais = getReferenciasParaDisciplina(dados.disciplina);
     const refsTexto = formatarReferenciasParaPrompt(refsReais);
@@ -512,13 +516,15 @@ Retorna em JSON:
       : `\n\nREFERÊNCIAS REAIS DISPONÍVEIS (usa APENAS estas para citações — NÃO inventes outras):\n${refsTexto}`;
 
     const citacaoNota = incluirCitacoes
-      ? " Ao final de cada parágrafo, inclui uma citação académica entre parênteses no formato (Apelido, Ano, p. X) usando APENAS autores da lista fornecida."
+      ? " Usa citações académicas no formato (Apelido, Ano), usando APENAS autores e anos da lista fornecida. NÃO inventes números de página: só uses p. X quando a página estiver explicitamente disponível numa fonte fornecida."
       : " NÃO incluas citações entre parênteses (ex.: (Apelido, Ano, p. X)) no corpo do texto. Escreve um texto corrido, académico, sem referências inline.";
 
+    const palavrasMinimas = dados.palavrasMinimas || 500;
+    const elementosVisuais = dados.elementosVisuais || 0;
     const instrucoes: Record<string, string> = {
-      introducao: `Gera a Introdução do trabalho sobre "${dados.temaGeral}". Inclui: contextualização do tema, objectivos do trabalho (geral e específicos), justificativa/importância do tema, e metodologia utilizada. Deve ter pelo menos 2-3 parágrafos bem desenvolvidos.${citacaoNota}${bibRef}`,
-      capitulo: `Gera o conteúdo detalhado do capítulo "${dados.tituloSubtema}" do trabalho sobre "${dados.temaGeral}". Este é o capítulo ${dados.posicao} de ${dados.totalSubtemas} do desenvolvimento. O conteúdo deve ser rico, educativo, com subcapítulos, exemplos práticos e contextualizado à realidade angolana. Mínimo 3-4 parágrafos densos.${citacaoNota}${bibRef}`,
-      conclusao: `Gera a Conclusão do trabalho sobre "${dados.temaGeral}". Resume os pontos principais abordados nos capítulos, apresenta as principais constatações, e sugere recomendações ou perspectivas futuras. Deve ter 2-3 parágrafos.${citacaoNota}${bibRef}`,
+      introducao: `Gera a Introdução do trabalho sobre "${dados.temaGeral}". Inclui contextualização do tema, objectivo geral, objectivos específicos, justificativa, metodologia e organização do trabalho. Escreve pelo menos ${palavrasMinimas} palavras, em 5-7 parágrafos desenvolvidos, sem repetir ideias.${citacaoNota}${bibRef}`,
+      capitulo: `Gera o capítulo completo "${dados.tituloSubtema}" do trabalho sobre "${dados.temaGeral}". Este é o capítulo ${dados.posicao} de ${dados.totalSubtemas} do desenvolvimento. Escreve pelo menos ${palavrasMinimas} palavras. Divide o capítulo em 3-5 subsecções com títulos Markdown nível 3, desenvolve cada subsecção em vários parágrafos, apresenta definições, relações de causa e efeito, exemplos concretos, dados contextualizados e uma análise própria. Não entregues apenas uma página curta, não uses enchimento nem repitas frases. ${elementosVisuais > 0 ? `Indica ${elementosVisuais} pontos onde uma ilustração ou esquema ajudaria, usando a marca [ILUSTRAÇÃO: descrição].` : ""}${citacaoNota}${bibRef}`,
+      conclusao: `Gera a Conclusão do trabalho sobre "${dados.temaGeral}". Retoma os objectivos, sintetiza criticamente os capítulos, apresenta constatações e recomendações. Escreve pelo menos ${palavrasMinimas} palavras em 4-6 parágrafos, sem introduzir factos que não tenham sido tratados.${citacaoNota}${bibRef}`,
       bibliografia: `Selecciona 5-8 referências da lista abaixo que sejam mais relevantes para o trabalho sobre "${dados.temaGeral}" na disciplina ${dados.disciplina}, ${dados.classe}. NÃO INVENTES nenhuma referência — usa APENAS as que estão nesta lista. Formata cada uma em APA.\n\nREFERÊNCIAS DISPONÍVEIS (escolhe apenas destas):\n${refsTexto}`,
     };
     const tipo = dados.tipoSubtema as keyof typeof instrucoes;
