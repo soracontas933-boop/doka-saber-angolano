@@ -26,11 +26,24 @@ const ANGOLA_COAT_OF_ARMS_URL = "https://upload.wikimedia.org/wikipedia/commons/
 
 const EMPTY_CONTENT_MESSAGE = "Sem conteúdo suficiente para exportar.";
 
-async function fetchImageAsBuffer(url: string): Promise<ArrayBuffer | null> {
+interface DocxImageAsset {
+  data: ArrayBuffer;
+  type: "png" | "jpg" | "gif" | "bmp";
+}
+
+async function fetchImageAsBuffer(url: string): Promise<DocxImageAsset | null> {
   try {
     const response = await fetch(url);
     if (!response.ok) return null;
-    return await response.arrayBuffer();
+    const contentType = response.headers.get("content-type")?.toLowerCase() || "";
+    const type = contentType.includes("jpeg") || contentType.includes("jpg")
+      ? "jpg"
+      : contentType.includes("gif")
+      ? "gif"
+      : contentType.includes("bmp")
+      ? "bmp"
+      : "png";
+    return { data: await response.arrayBuffer(), type };
   } catch {
     return null;
   }
@@ -78,7 +91,7 @@ function toSafeDocx(value?: string): string {
   return sanitizeTextForDocx((value || "").trim());
 }
 
-function createCoverPageParagraphs(data: CoverPageData, coatOfArmsBuffer: ArrayBuffer | null): Paragraph[] {
+function createCoverPageParagraphs(data: CoverPageData, coatOfArmsBuffer: DocxImageAsset | null): Paragraph[] {
   const paragraphs: Paragraph[] = [];
 
   if (coatOfArmsBuffer) {
@@ -88,9 +101,9 @@ function createCoverPageParagraphs(data: CoverPageData, coatOfArmsBuffer: ArrayB
         spacing: { after: 100 },
         children: [
           new ImageRun({
-            data: coatOfArmsBuffer,
+            data: coatOfArmsBuffer.data,
             transformation: { width: 80, height: 80 },
-            type: "png",
+            type: coatOfArmsBuffer.type,
           }),
         ],
       })
@@ -213,7 +226,16 @@ function createCoverPageParagraphs(data: CoverPageData, coatOfArmsBuffer: ArrayB
   return paragraphs;
 }
 
-function parseMarkdownToParagraphs(markdown: string): Paragraph[] {
+function stripMarkdownInline(value: string): string {
+  return sanitizeTextForDocx(value
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1 ($2)")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*]+)\*/g, "$1")
+    .trim());
+}
+
+async function parseMarkdownToParagraphs(markdown: string): Promise<Paragraph[]> {
   const lines = normalizeExportText(markdown).split("\n");
   const paragraphs: Paragraph[] = [];
 
@@ -224,11 +246,38 @@ function parseMarkdownToParagraphs(markdown: string): Paragraph[] {
       continue;
     }
 
+    const imageMatch = trimmed.match(/^!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)$/);
+    if (imageMatch) {
+      const image = await fetchImageAsBuffer(imageMatch[2]);
+      if (image) {
+        paragraphs.push(new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { before: 180, after: 80 },
+          children: [new ImageRun({
+            data: image.data,
+            transformation: { width: 430, height: 285 },
+            type: image.type,
+          })],
+        }));
+      } else {
+        paragraphs.push(new Paragraph({
+          alignment: AlignmentType.CENTER,
+          children: [new TextRun({
+            text: `[Imagem não incorporada: ${stripMarkdownInline(imageMatch[1])}]`,
+            italics: true,
+            size: 20,
+            font: "Times New Roman",
+          })],
+        }));
+      }
+      continue;
+    }
+
     if (trimmed.startsWith("### ")) {
       paragraphs.push(
         new Paragraph({
           heading: HeadingLevel.HEADING_3,
-          children: [new TextRun({ text: trimmed.replace(/^###\s*/, "").replace(/\*\*/g, ""), bold: true, size: 24, font: "Times New Roman" })],
+          children: [new TextRun({ text: stripMarkdownInline(trimmed.replace(/^###\s*/, "")), bold: true, size: 24, font: "Times New Roman" })],
           spacing: { before: 240, after: 120 },
         })
       );
@@ -239,7 +288,7 @@ function parseMarkdownToParagraphs(markdown: string): Paragraph[] {
       paragraphs.push(
         new Paragraph({
           heading: HeadingLevel.HEADING_2,
-          children: [new TextRun({ text: trimmed.replace(/^##\s*/, "").replace(/\*\*/g, ""), bold: true, size: 28, font: "Times New Roman" })],
+          children: [new TextRun({ text: stripMarkdownInline(trimmed.replace(/^##\s*/, "")), bold: true, size: 28, font: "Times New Roman" })],
           spacing: { before: 360, after: 120 },
         })
       );
@@ -250,7 +299,7 @@ function parseMarkdownToParagraphs(markdown: string): Paragraph[] {
       paragraphs.push(
         new Paragraph({
           heading: HeadingLevel.HEADING_1,
-          children: [new TextRun({ text: trimmed.replace(/^#\s*/, "").replace(/\*\*/g, ""), bold: true, size: 32, font: "Times New Roman" })],
+          children: [new TextRun({ text: stripMarkdownInline(trimmed.replace(/^#\s*/, "")), bold: true, size: 32, font: "Times New Roman" })],
           spacing: { before: 480, after: 200 },
         })
       );
@@ -260,7 +309,7 @@ function parseMarkdownToParagraphs(markdown: string): Paragraph[] {
     if (trimmed.startsWith("**") && trimmed.endsWith("**")) {
       paragraphs.push(
         new Paragraph({
-          children: [new TextRun({ text: trimmed.replace(/\*\*/g, ""), bold: true, size: 26, font: "Times New Roman" })],
+          children: [new TextRun({ text: stripMarkdownInline(trimmed), bold: true, size: 26, font: "Times New Roman" })],
           spacing: { before: 360, after: 120 },
           alignment: trimmed.replace(/\*\*/g, "").length < 40 ? AlignmentType.CENTER : AlignmentType.LEFT,
         })
@@ -269,16 +318,16 @@ function parseMarkdownToParagraphs(markdown: string): Paragraph[] {
     }
 
     if (trimmed.startsWith("* ") || trimmed.startsWith("- ") || trimmed.startsWith("• ")) {
-      const content = trimmed.replace(/^[*\-•]\s*/, "");
+      const content = stripMarkdownInline(trimmed.replace(/^[*\-•]\s*/, ""));
       const runs: TextRun[] = [];
       const parts = content.split(/(\*\*[^*]+\*\*)/g);
 
       for (const part of parts) {
         if (!part) continue;
         if (part.startsWith("**") && part.endsWith("**")) {
-          runs.push(new TextRun({ text: part.replace(/\*\*/g, ""), bold: true, size: 22, font: "Times New Roman" }));
+          runs.push(new TextRun({ text: stripMarkdownInline(part), bold: true, size: 22, font: "Times New Roman" }));
         } else {
-          runs.push(new TextRun({ text: part, size: 22, font: "Times New Roman" }));
+          runs.push(new TextRun({ text: stripMarkdownInline(part), size: 22, font: "Times New Roman" }));
         }
       }
 
@@ -297,9 +346,9 @@ function parseMarkdownToParagraphs(markdown: string): Paragraph[] {
     for (const part of parts) {
       if (!part) continue;
       if (part.startsWith("**") && part.endsWith("**")) {
-        runs.push(new TextRun({ text: part.replace(/\*\*/g, ""), bold: true, size: 22, font: "Times New Roman" }));
+        runs.push(new TextRun({ text: stripMarkdownInline(part), bold: true, size: 22, font: "Times New Roman" }));
       } else {
-        runs.push(new TextRun({ text: part, size: 22, font: "Times New Roman" }));
+        runs.push(new TextRun({ text: stripMarkdownInline(part), size: 22, font: "Times New Roman" }));
       }
     }
 
@@ -328,7 +377,7 @@ export async function exportToWord(content: string, filename: string, coverData?
 
     const coatOfArmsBuffer = await fetchImageAsBuffer(ANGOLA_COAT_OF_ARMS_URL);
     const coverParagraphs = coverData ? createCoverPageParagraphs(coverData, coatOfArmsBuffer) : [];
-    const contentParagraphs = parseMarkdownToParagraphs(normalizedContent);
+    const contentParagraphs = await parseMarkdownToParagraphs(normalizedContent);
 
     const doc = new Document({
       sections: [
