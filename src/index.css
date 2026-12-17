@@ -518,11 +518,133 @@
   margin-left: 2em;
 }
 
+.secao-lista-numerada {
+  counter-reset: trabalho-item;
+  list-style: none;
+  margin: 14px 0 18px;
+  padding: 0;
+  display: grid;
+  gap: 9px;
+}
+
+.secao-lista-numerada li {
+  counter-increment: trabalho-item;
+  position: relative;
+  padding: 10px 14px 10px 48px;
+  border: 1px solid #dbeafe;
+  border-radius: 10px;
+  background: linear-gradient(100deg, #eff6ff 0%, #ffffff 88%);
+  break-inside: avoid;
+}
+
+.secao-lista-numerada li::before {
+  content: counter(trabalho-item, decimal-leading-zero);
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 25px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #2563eb;
+  color: #fff;
+  font-family: Arial, sans-serif;
+  font-size: 8pt;
+  font-weight: 700;
+}
+
+.secao-flashcard {
+  display: grid;
+  grid-template-columns: minmax(105px, 31%) 1fr;
+  margin: 12px 0;
+  border: 1px solid #bfdbfe;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(37, 99, 235, 0.08);
+  break-inside: avoid;
+}
+
+.secao-flashcard-term {
+  display: flex;
+  align-items: center;
+  padding: 13px 15px;
+  background: linear-gradient(145deg, #2563eb, #1d4ed8);
+  color: #fff;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.secao-flashcard-text {
+  padding: 13px 16px;
+  color: #172033;
+  line-height: 1.55;
+}
+
+.secao-definicao {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin: 14px 0;
+  padding: 11px 15px;
+  border-left: 4px solid #3b82f6;
+  border-radius: 0 9px 9px 0;
+  background: #f0f7ff;
+  break-inside: avoid;
+}
+
+.secao-definicao-term {
+  color: #1d4ed8;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.secao-definicao-text {
+  color: #1f2937;
+}
+
+.secao-nota {
+  margin: 14px 0;
+  padding: 13px 17px 13px 20px;
+  border: 1px solid #bfdbfe;
+  border-radius: 9px;
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-style: italic;
+  break-inside: avoid;
+}
+
 .citacao-inline {
-  font-size: 0.75em;
-  color: #86868B;
+  display: inline-block;
+  margin: 0 2px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.78em;
   font-style: italic;
   letter-spacing: 0.01em;
+}
+
+@media (max-width: 560px) {
+  .secao-flashcard {
+    grid-template-columns: 1fr;
+  }
+
+  .secao-flashcard-term {
+    padding: 9px 13px;
+  }
+
+  .secao-definicao {
+    display: block;
+  }
+
+  .secao-definicao-term {
+    display: block;
+    margin-bottom: 4px;
+  }
 }
 
 /* ═══════════════════════════════════════════════════════════

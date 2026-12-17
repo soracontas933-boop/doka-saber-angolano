@@ -144,21 +144,115 @@ export function renderMarkdownToHTML(content: string): string {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
 
-  let html = escaped
-    .replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/g, '<figure class="secao-ilustracao"><img src="$2" alt="$1" loading="lazy" /><figcaption>$1</figcaption></figure>')
+  const inline = (value: string) => value
+    .replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/g, '<span class="secao-image-inline" role="img" aria-label="$1">$1</span>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>')
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/\*([^*]+)\*/g, "<em>$1</em>")
-    .replace(/^####\s+(.+)$/gm, '<h4 class="secao-subtitulo-4">$1</h4>')
-    .replace(/^###\s+(.+)$/gm, '<h3 class="secao-subtitulo">$1</h3>')
-    .replace(/^##\s+(.+)$/gm, '<h2 class="secao-titulo">$1</h2>')
-    .replace(/^#\s+(.+)$/gm, '<h1 class="secao-titulo-principal">$1</h1>')
-    .replace(/^\s*[-*]\s+(.+)$/gm, '<li>$1</li>')
-    .replace(/(<li>.*<\/li>\n?)+/g, (match) => `<ul class="secao-lista">${match}</ul>`)
-    .replace(/^\d+\.\s+(.+)$/gm, '<li class="secao-lista-num">$1</li>')
-    .replace(/\n{2,}/g, '</p><p class="secao-paragrafo">')
-    .replace(/\n/g, "<br/>")
-    .replace(/^/, '<p class="secao-paragrafo">')
-    .replace(/$/, "</p>");
+    .replace(/\*([^*]+)\*/g, "<em>$1</em>");
+
+  const chunks: string[] = [];
+  let paragraphLines: string[] = [];
+  let unorderedItems: string[] = [];
+  let orderedItems: string[] = [];
+
+  const flushParagraph = () => {
+    if (paragraphLines.length) {
+      chunks.push(`<p class="secao-paragrafo">${inline(paragraphLines.join("<br/>"))}</p>`);
+      paragraphLines = [];
+    }
+  };
+
+  const flushLists = () => {
+    if (unorderedItems.length) {
+      chunks.push(`<ul class="secao-lista">${unorderedItems.map((item) => `<li>${inline(item)}</li>`).join("")}</ul>`);
+      unorderedItems = [];
+    }
+    if (orderedItems.length) {
+      chunks.push(`<ol class="secao-lista-numerada">${orderedItems.map((item) => `<li>${inline(item)}</li>`).join("")}</ol>`);
+      orderedItems = [];
+    }
+  };
+
+  for (const rawLine of escaped.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) {
+      flushParagraph();
+      flushLists();
+      continue;
+    }
+
+    const image = line.match(/^!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)$/);
+    if (image) {
+      flushParagraph();
+      flushLists();
+      chunks.push(`<figure class="secao-ilustracao"><img src="${image[2]}" alt="${image[1]}" loading="lazy" /><figcaption>${image[1]}</figcaption></figure>`);
+      continue;
+    }
+
+    const heading = line.match(/^(#{1,4})\s+(.+)$/);
+    if (heading) {
+      flushParagraph();
+      flushLists();
+      const level = heading[1].length;
+      const tag = `h${level}`;
+      const className = level === 1 ? "secao-titulo-principal" : level === 2 ? "secao-titulo" : level === 3 ? "secao-subtitulo" : "secao-subtitulo-4";
+      chunks.push(`<${tag} class="${className}">${inline(heading[2])}</${tag}>`);
+      continue;
+    }
+
+    const flashcard = line.match(/^[-*]\s+\*\*([^*]+)\*\*:\s*(.+)$/);
+    if (flashcard) {
+      flushParagraph();
+      flushLists();
+      chunks.push(`<article class="secao-flashcard"><div class="secao-flashcard-term">${inline(flashcard[1])}</div><div class="secao-flashcard-text">${inline(flashcard[2])}</div></article>`);
+      continue;
+    }
+
+    const definition = line.match(/^\*\*([^*]+)\*\*:\s*(.+)$/);
+    if (definition) {
+      flushParagraph();
+      flushLists();
+      chunks.push(`<div class="secao-definicao"><strong class="secao-definicao-term">${inline(definition[1])}</strong><span class="secao-definicao-text">${inline(definition[2])}</span></div>`);
+      continue;
+    }
+
+    const quote = line.match(/^&gt;\s?(.+)$/);
+    if (quote) {
+      flushParagraph();
+      flushLists();
+      chunks.push(`<aside class="secao-nota">${inline(quote[1])}</aside>`);
+      continue;
+    }
+
+    const unordered = line.match(/^[-*•]\s+(.+)$/);
+    if (unordered) {
+      flushParagraph();
+      if (orderedItems.length) {
+        chunks.push(`<ol class="secao-lista-numerada">${orderedItems.map((item) => `<li>${inline(item)}</li>`).join("")}</ol>`);
+        orderedItems = [];
+      }
+      unorderedItems.push(unordered[1]);
+      continue;
+    }
+
+    const ordered = line.match(/^\d+[.)]\s+(.+)$/);
+    if (ordered) {
+      flushParagraph();
+      if (unorderedItems.length) {
+        chunks.push(`<ul class="secao-lista">${unorderedItems.map((item) => `<li>${inline(item)}</li>`).join("")}</ul>`);
+        unorderedItems = [];
+      }
+      orderedItems.push(ordered[1]);
+      continue;
+    }
+
+    paragraphLines.push(line);
+  }
+
+  flushParagraph();
+  flushLists();
+
+  let html = chunks.join("");
 
   // Wrap inline academic citations in styled span
   html = html.replace(
