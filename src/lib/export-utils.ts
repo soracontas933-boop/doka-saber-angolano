@@ -273,6 +273,19 @@ async function parseMarkdownToParagraphs(markdown: string): Promise<Paragraph[]>
       continue;
     }
 
+    const illustrationNote = trimmed.match(/^\[ILUSTRAÇÃO:\s*(.+)\]$/i);
+    if (illustrationNote) {
+      paragraphs.push(new Paragraph({
+        shading: { fill: "EFF6FF" },
+        indent: { left: 240, right: 240 },
+        children: [
+          new TextRun({ text: "Ilustração recomendada: ", bold: true, color: "1D4ED8", size: 21, font: "Times New Roman" }),
+          new TextRun({ text: stripMarkdownInline(illustrationNote[1]), italics: true, color: "334155", size: 21, font: "Times New Roman" }),
+        ],
+      }));
+      continue;
+    }
+
     if (trimmed.startsWith("### ")) {
       paragraphs.push(
         new Paragraph({
@@ -306,6 +319,32 @@ async function parseMarkdownToParagraphs(markdown: string): Promise<Paragraph[]>
       continue;
     }
 
+    const flashcard = trimmed.match(/^[-*]\s+\*\*([^*]+)\*\*:\s*(.+)$/);
+    if (flashcard) {
+      paragraphs.push(new Paragraph({
+        shading: { fill: "EFF6FF" },
+        indent: { left: 240, right: 240 },
+        children: [
+          new TextRun({ text: `${stripMarkdownInline(flashcard[1])}: `, bold: true, color: "1D4ED8", size: 22, font: "Times New Roman" }),
+          new TextRun({ text: stripMarkdownInline(flashcard[2]), size: 22, font: "Times New Roman" }),
+        ],
+      }));
+      continue;
+    }
+
+    const definition = trimmed.match(/^\*\*([^*]+)\*\*:\s*(.+)$/);
+    if (definition) {
+      paragraphs.push(new Paragraph({
+        shading: { fill: "F0F7FF" },
+        indent: { left: 240, right: 240 },
+        children: [
+          new TextRun({ text: `${stripMarkdownInline(definition[1])}: `, bold: true, color: "1D4ED8", size: 22, font: "Times New Roman" }),
+          new TextRun({ text: stripMarkdownInline(definition[2]), size: 22, font: "Times New Roman" }),
+        ],
+      }));
+      continue;
+    }
+
     if (trimmed.startsWith("**") && trimmed.endsWith("**")) {
       paragraphs.push(
         new Paragraph({
@@ -314,6 +353,19 @@ async function parseMarkdownToParagraphs(markdown: string): Promise<Paragraph[]>
           alignment: trimmed.replace(/\*\*/g, "").length < 40 ? AlignmentType.CENTER : AlignmentType.LEFT,
         })
       );
+      continue;
+    }
+
+    const numbered = trimmed.match(/^(\d+)[.)]\s+(.+)$/);
+    if (numbered) {
+      paragraphs.push(new Paragraph({
+        indent: { left: 720, hanging: 240 },
+        children: [
+          new TextRun({ text: `${numbered[1]}. `, bold: true, color: "1D4ED8", size: 22, font: "Times New Roman" }),
+          new TextRun({ text: stripMarkdownInline(numbered[2]), size: 22, font: "Times New Roman" }),
+        ],
+        spacing: { before: 60, after: 60 },
+      }));
       continue;
     }
 
@@ -507,6 +559,13 @@ function buildPdfBodyHtml(content: string): string {
     if (imageMatch) {
       closeList();
       chunks.push(`<figure data-pdf-section style="margin:18px auto 22px;text-align:center;break-inside:avoid;"><img src="${escapeHtml(imageMatch[2])}" alt="${escapeHtml(imageMatch[1])}" crossorigin="anonymous" style="display:block;max-width:92%;max-height:105mm;margin:0 auto;object-fit:contain;"/><figcaption style="margin-top:6px;font-size:10pt;font-style:italic;">${escapeHtml(imageMatch[1])}</figcaption></figure>`);
+      continue;
+    }
+
+    const illustrationNote = line.match(/^\[ILUSTRAÇÃO:\s*(.+)\]$/i);
+    if (illustrationNote) {
+      closeList();
+      chunks.push(`<aside data-pdf-section style="margin:14px 0;padding:11px 15px;border:1px dashed #93c5fd;border-radius:8px;background:#f8fbff;color:#1e3a8a;break-inside:avoid;"><strong>Ilustração recomendada:</strong> ${escapeHtml(illustrationNote[1])}</aside>`);
       continue;
     }
 

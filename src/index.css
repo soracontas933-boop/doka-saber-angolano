@@ -487,6 +487,51 @@
   color: #444;
 }
 
+.secao-ilustracao-pendente {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 16px 0 20px;
+  padding: 13px 15px;
+  border: 1px dashed #93c5fd;
+  border-radius: 10px;
+  background: #f8fbff;
+  color: #1e3a8a;
+  break-inside: avoid;
+}
+
+.secao-ilustracao-pendente-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 27px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #dbeafe;
+  color: #2563eb;
+  font-family: Arial, sans-serif;
+  font-size: 19px;
+  line-height: 1;
+}
+
+.secao-ilustracao-pendente div {
+  display: grid;
+  gap: 3px;
+}
+
+.secao-ilustracao-pendente strong {
+  font-size: 10.5pt;
+}
+
+.secao-ilustracao-pendente span:not(.secao-ilustracao-pendente-icon) {
+  color: #334155;
+}
+
+.secao-ilustracao-pendente small {
+  color: #64748b;
+  font-size: 9pt;
+}
+
 .secao-titulo-principal {
   font-size: 16pt !important;
   text-align: center;

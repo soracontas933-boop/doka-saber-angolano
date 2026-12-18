@@ -189,6 +189,14 @@ export function renderMarkdownToHTML(content: string): string {
       continue;
     }
 
+    const illustrationNote = line.match(/^\[ILUSTRAÇÃO:\s*(.+)\]$/i);
+    if (illustrationNote) {
+      flushParagraph();
+      flushLists();
+      chunks.push(`<aside class="secao-ilustracao-pendente"><span class="secao-ilustracao-pendente-icon" aria-hidden="true">＋</span><div><strong>Ilustração recomendada</strong><span>${inline(illustrationNote[1])}</span><small>Escolha uma imagem de referência no selector Wikimedia deste capítulo.</small></div></aside>`);
+      continue;
+    }
+
     const heading = line.match(/^(#{1,4})\s+(.+)$/);
     if (heading) {
       flushParagraph();
