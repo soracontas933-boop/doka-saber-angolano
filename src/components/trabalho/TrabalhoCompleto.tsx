@@ -35,6 +35,41 @@ const SectionContent: React.FC<{ titulo: string; html: string; tipo: string }> =
   );
 };
 
+function htmlToMarkdown(html: string): string {
+  if (typeof document === "undefined") return html;
+
+  const root = document.createElement("div");
+  root.innerHTML = html;
+
+  const renderNode = (node: Node): string => {
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent || "";
+    if (node.nodeType !== Node.ELEMENT_NODE) return "";
+
+    const element = node as HTMLElement;
+    const children = Array.from(element.childNodes).map(renderNode).join("");
+    const tag = element.tagName.toLowerCase();
+
+    if (tag === "br") return "\n";
+    if (tag === "img") {
+      const src = element.getAttribute("src");
+      const alt = element.getAttribute("alt") || "Imagem de referência";
+      return src ? `![${alt}](${src})` : "";
+    }
+    if (tag === "strong" || tag === "b") return `**${children.trim()}**`;
+    if (tag === "em" || tag === "i") return `*${children.trim()}*`;
+    if (/^h[1-4]$/.test(tag)) return `${"#".repeat(Number(tag.slice(1)))} ${children.trim()}\n\n`;
+    if (tag === "li") return `- ${children.trim()}\n`;
+    if (["p", "div", "article", "aside", "figure"].includes(tag)) return `${children.trim()}\n\n`;
+    return children;
+  };
+
+  return Array.from(root.childNodes)
+    .map(renderNode)
+    .join("")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 const TrabalhoCompleto: React.FC<TrabalhoCompletoProps> = ({ conteudo, coverData, capaImageUrl, logoUrl, editable = false, onContentChange }) => {
   const sections = parseTrabalhoSections(conteudo);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -58,7 +93,7 @@ const TrabalhoCompleto: React.FC<TrabalhoCompletoProps> = ({ conteudo, coverData
       const updatedParts = sections.map((section, i) => {
         const edited = i === data.index ? data : editedSections.get(i);
         const titulo = edited?.titulo || section.titulo;
-        const sectionContent = edited?.html || renderMarkdownToHTML(section.conteudo);
+        const sectionContent = edited ? htmlToMarkdown(edited.html) : section.conteudo;
         return `## ${titulo}\n\n${sectionContent}`;
       });
       onContentChange(updatedParts.join("\n\n"));
@@ -107,7 +142,7 @@ const TrabalhoCompleto: React.FC<TrabalhoCompletoProps> = ({ conteudo, coverData
                 const updatedParts = sections.map((item, itemIndex) => {
                   const edited = editedSections.get(itemIndex);
                   const title = edited?.titulo || item.titulo;
-                  const body = edited?.html || item.conteudo;
+                  const body = edited ? htmlToMarkdown(edited.html) : item.conteudo;
                   const nextBody = itemIndex === index ? `${body}\n\n${markdown}` : body;
                   return `## ${title}\n\n${nextBody}`;
                 });
