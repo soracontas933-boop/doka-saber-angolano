@@ -3,6 +3,7 @@ import { saveAs } from "file-saver";
 import { showExportOverlay, hideExportOverlay } from "@/components/ExportOverlay";
 import { escapeHtml, exportHtmlToPdf } from "@/lib/pdf-export-helper";
 import { parseTrabalhoSections } from "@/lib/trabalho-parser";
+import { extractTrabalhoVisuals, type TrabalhoVisual } from "@/lib/trabalho-visuais";
 
 export interface CoverPageData {
   nomeEscola?: string;
@@ -251,14 +252,54 @@ function stripMarkdownInline(value: string): string {
     .trim());
 }
 
+function visualToDocxParagraphs(visual: TrabalhoVisual, index: number): Paragraph[] {
+  const font = "Times New Roman";
+  const paragraphs: Paragraph[] = [new Paragraph({
+    alignment: AlignmentType.CENTER,
+    spacing: { before: 180, after: 100 },
+    children: [new TextRun({ text: `Figura ${index}: ${visual.titulo}`, bold: true, color: "1D4ED8", size: 22, font })],
+  })];
+
+  if (visual.tipo === "processo") {
+    visual.etapas.forEach((item, step) => paragraphs.push(new Paragraph({
+      shading: { fill: "EFF6FF" },
+      indent: { left: 240, right: 240 },
+      children: [new TextRun({ text: `${item.numero || step + 1}. ${item.titulo}: `, bold: true, color: "1D4ED8", size: 21, font }), new TextRun({ text: item.descricao, size: 21, font })],
+    })));
+  } else if (visual.tipo === "linha-do-tempo") {
+    visual.eventos.forEach((item) => paragraphs.push(new Paragraph({
+      indent: { left: 240 },
+      children: [new TextRun({ text: `${item.data} — ${item.titulo}: `, bold: true, color: "1D4ED8", size: 21, font }), new TextRun({ text: item.descricao, size: 21, font })],
+    })));
+  } else {
+    paragraphs.push(new Paragraph({ children: [new TextRun({ text: `Critérios: ${visual.criterios.join(" | ")}`, bold: true, size: 20, font })] }));
+    visual.itens.forEach((item) => paragraphs.push(new Paragraph({
+      shading: { fill: "EFF6FF" },
+      indent: { left: 240, right: 240 },
+      children: [new TextRun({ text: `${item.nome}: `, bold: true, color: "1D4ED8", size: 21, font }), new TextRun({ text: item.valores.join(" | "), size: 21, font })],
+    })));
+  }
+
+  if (visual.fonte) paragraphs.push(new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: visual.fonte, italics: true, color: "64748B", size: 18, font })] }));
+  return paragraphs;
+}
+
 async function parseMarkdownToParagraphs(markdown: string): Promise<Paragraph[]> {
-  const lines = normalizeExportText(markdown).split("\n");
+  const extracted = extractTrabalhoVisuals(markdown);
+  const lines = normalizeExportText(extracted.cleanContent).split("\n");
   const paragraphs: Paragraph[] = [];
 
   for (const line of lines) {
     const trimmed = line.trim();
     if (!trimmed) {
       paragraphs.push(new Paragraph({ text: "" }));
+      continue;
+    }
+
+    const visualMatch = trimmed.match(/^@@TRABALHO_VISUAL_(\d+)@@$/);
+    if (visualMatch) {
+      const visual = extracted.visuals[Number(visualMatch[1])];
+      if (visual) paragraphs.push(...visualToDocxParagraphs(visual, Number(visualMatch[1]) + 1));
       continue;
     }
 
@@ -551,8 +592,25 @@ async function imageToDataUrl(url: string): Promise<string | null> {
   }
 }
 
+function visualToPdfHtml(visual: TrabalhoVisual, index: number): string {
+  const title = `<div style="font-weight:700;color:#1e3a8a;text-align:center;margin-bottom:10px;">Figura ${index}: ${escapeHtml(visual.titulo)}</div>`;
+  const source = visual.fonte ? `<small style="display:block;margin-top:8px;color:#64748b;font-style:italic;text-align:center;">${escapeHtml(visual.fonte)}</small>` : "";
+  if (visual.tipo === "processo") {
+    const steps = visual.etapas.map((item, step) => `<div style="display:inline-block;vertical-align:top;width:${Math.floor(92 / visual.etapas.length)}%;margin:0 1%;padding:8px;box-sizing:border-box;border:1px solid #bfdbfe;border-radius:7px;text-align:left;"><strong style="color:#1d4ed8;">${item.numero || step + 1}. ${escapeHtml(item.titulo)}</strong><div style="font-size:9pt;margin-top:4px;">${escapeHtml(item.descricao)}</div></div>`).join("");
+    return `<figure data-pdf-section style="margin:18px 0;padding:12px;border:1px solid #bfdbfe;border-radius:9px;background:#f8fbff;break-inside:avoid;">${title}<div>${steps}</div>${source}</figure>`;
+  }
+  if (visual.tipo === "linha-do-tempo") {
+    const events = visual.eventos.map((item) => `<div style="margin:5px 0;padding:6px;border-left:3px solid #2563eb;"><strong style="color:#1d4ed8;">${escapeHtml(item.data)} — ${escapeHtml(item.titulo)}</strong><div style="font-size:9pt;">${escapeHtml(item.descricao)}</div></div>`).join("");
+    return `<figure data-pdf-section style="margin:18px 0;padding:12px;border:1px solid #bfdbfe;border-radius:9px;background:#f8fbff;break-inside:avoid;">${title}${events}${source}</figure>`;
+  }
+  const header = `<tr><th>Critério</th>${visual.itens.map((item) => `<th>${escapeHtml(item.nome)}</th>`).join("")}</tr>`;
+  const rows = visual.criterios.map((criterion, row) => `<tr><th>${escapeHtml(criterion)}</th>${visual.itens.map((item) => `<td>${escapeHtml(item.valores[row] || "—")}</td>`).join("")}</tr>`).join("");
+  return `<figure data-pdf-section style="margin:18px 0;padding:12px;border:1px solid #bfdbfe;border-radius:9px;background:#f8fbff;break-inside:avoid;">${title}<table style="width:100%;border-collapse:collapse;font-size:9pt;"><thead>${header}</thead><tbody>${rows}</tbody></table>${source}</figure>`;
+}
+
 function buildPdfBodyHtml(content: string): string {
-  const lines = normalizeExportText(content).split("\n");
+  const extracted = extractTrabalhoVisuals(content);
+  const lines = normalizeExportText(extracted.cleanContent).split("\n");
   const chunks: string[] = [];
   let listOpen = false;
 
@@ -569,6 +627,14 @@ function buildPdfBodyHtml(content: string): string {
     if (!line) {
       closeList();
       chunks.push('<div style="height:8px"></div>');
+      continue;
+    }
+
+    const visualMatch = line.match(/^@@TRABALHO_VISUAL_(\d+)@@$/);
+    if (visualMatch) {
+      closeList();
+      const visual = extracted.visuals[Number(visualMatch[1])];
+      if (visual) chunks.push(visualToPdfHtml(visual, Number(visualMatch[1]) + 1));
       continue;
     }
 

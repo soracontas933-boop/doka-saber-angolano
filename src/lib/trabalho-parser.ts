@@ -1,4 +1,5 @@
 import DOMPurify from "dompurify";
+import { extractTrabalhoVisuals, renderTrabalhoVisualHTML } from "@/lib/trabalho-visuais";
 
 export interface TrabalhoSection {
   tipo: "indice" | "introducao" | "capitulo" | "conclusao" | "bibliografia";
@@ -137,9 +138,10 @@ export function parseTrabalhoSections(markdown: string): TrabalhoSection[] {
  * Renders markdown content to HTML for display inside A4 pages.
  */
 export function renderMarkdownToHTML(content: string): string {
+  const extracted = extractTrabalhoVisuals(content);
   // Escape any raw HTML in the AI-generated content first so that markup such as
   // <script> or <img onerror=...> from prompt injection cannot be rendered.
-  const escaped = content
+  const escaped = extracted.cleanContent
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
@@ -178,6 +180,15 @@ export function renderMarkdownToHTML(content: string): string {
     if (!line) {
       flushParagraph();
       flushLists();
+      continue;
+    }
+
+    const visual = line.match(/^@@TRABALHO_VISUAL_(\d+)@@$/);
+    if (visual) {
+      flushParagraph();
+      flushLists();
+      const visualData = extracted.visuals[Number(visual[1])];
+      if (visualData) chunks.push(renderTrabalhoVisualHTML(visualData, Number(visual[1]) + 1));
       continue;
     }
 
