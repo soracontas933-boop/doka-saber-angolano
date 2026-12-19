@@ -77,4 +77,36 @@ const CapaPage: React.FC<CapaPageProps> = ({ data, capaImageUrl, logoUrl }) => {
   );
 };
 
+export const FolhaRostoPage: React.FC<{ data: CoverPageData }> = ({ data }) => {
+  const currentMonth = new Date().toLocaleDateString("pt-AO", { month: "long", year: "numeric" });
+
+  return (
+    <div className="capa-page folha-rosto-page">
+      <div className="capa-border">
+        <div className="capa-header">
+          <p className="capa-republica">República de Angola</p>
+          <p className="capa-ministerio">Ministério da Educação</p>
+          {data.nomeEscola && <p className="capa-escola">{data.nomeEscola}</p>}
+        </div>
+        <div className="capa-titulo-box">
+          <h1 className="capa-tipo">{data.tipoTrabalho.toUpperCase()}</h1>
+          <p className="capa-tema">{data.tema.toUpperCase()}</p>
+        </div>
+        <div className="folha-rosto-nota">
+          Trabalho de pesquisa apresentado à disciplina de <strong>{data.disciplina || "________________"}</strong> como requisito parcial para obtenção de nota, sob orientação do(a) Prof.(a) <strong>{data.nomeDocente || "________________"}</strong>.
+        </div>
+        <div className="capa-info folha-rosto-info">
+          {data.modalidade === "grupo" && data.nomesIntegrantes?.length ? (
+            <><p className="capa-info-label">Integrantes:</p>{data.nomesIntegrantes.filter(Boolean).map((nome, i) => <p key={i}>{i + 1}. {nome}</p>)}</>
+          ) : data.nomeAluno ? <p><strong>Nome:</strong> {data.nomeAluno}</p> : null}
+          {data.classe && <p><strong>Classe:</strong> {data.classe}</p>}
+          {data.turma && <p><strong>Turma:</strong> {data.turma}</p>}
+          {data.curso && <p><strong>Curso:</strong> {data.curso}</p>}
+        </div>
+        <div className="capa-footer"><p>{data.localidade || "Luanda - Angola"}, {currentMonth}</p></div>
+      </div>
+    </div>
+  );
+};
+
 export default CapaPage;

@@ -121,10 +121,10 @@ export function parseTrabalhoSections(markdown: string): TrabalhoSection[] {
   if (dedupMap.has("bibliografia")) ordered.push(dedupMap.get("bibliografia")!);
 
   // Atribuir números de página DEPOIS da reordenação
-  let pageNum = 3;
+  let pageNum = 4;
   for (const section of ordered) {
     if (section.tipo === "indice") {
-      section.numero = 2;
+      section.numero = 3;
     } else {
       section.numero = pageNum++;
     }
@@ -145,7 +145,7 @@ export function renderMarkdownToHTML(content: string): string {
     .replace(/>/g, "&gt;");
 
   const inline = (value: string) => value
-    .replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/g, '<span class="secao-image-inline" role="img" aria-label="$1">$1</span>')
+    .replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/g, '<img class="secao-image-inline" src="$2" alt="$1" loading="lazy" />')
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>')
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/\*([^*]+)\*/g, "<em>$1</em>");

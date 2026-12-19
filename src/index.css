@@ -268,7 +268,7 @@
 }
 
 .pagina-a4-content {
-  padding: 25mm 20mm 30mm 25mm;
+  padding: 30mm 20mm 20mm 30mm;
   min-height: 250mm;
   overflow-wrap: break-word;
   word-wrap: break-word;
@@ -404,6 +404,29 @@
   color: #86868B;
 }
 
+.folha-rosto-page .capa-header {
+  margin-top: 18mm;
+}
+
+.folha-rosto-page .capa-titulo-box {
+  margin-top: 38mm;
+}
+
+.folha-rosto-nota {
+  width: 70%;
+  align-self: flex-end;
+  margin: 18mm 4% 0 0;
+  padding: 14px 18px;
+  border-left: 3px solid #1d4ed8;
+  font-size: 12pt;
+  line-height: 1.6;
+  text-align: justify;
+}
+
+.folha-rosto-info {
+  margin-top: 18mm;
+}
+
 /* ═══════════════════════════════════════════════════════════
    SECÇÕES (Índice, Introdução, Capítulos, Conclusão, Bib.)
    ═══════════════════════════════════════════════════════════ */
@@ -436,6 +459,15 @@
   line-height: 1.8;
   text-align: justify;
   color: #000;
+}
+
+.secao-image-inline {
+  display: block;
+  max-width: 100%;
+  max-height: 105mm;
+  object-fit: contain;
+  margin: 14px auto;
+  border-radius: 4px;
 }
 
 .secao-conteudo h1,

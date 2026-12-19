@@ -243,8 +243,8 @@ const TrabalhoPage = () => {
     });
 
     // Generate Índice automatically with page numbers
-    // Page 1 = Capa, Page 2 = Índice, Pages 3+ = content sections
-    const indiceLinhas = sections.map((s, i) => `- ${s.titulo} .......... ${i + 3}`);
+    // Page 1 = Capa, Page 2 = Folha de rosto, Page 3 = Índice, Page 4+ = conteúdo
+    const indiceLinhas = sections.map((s, i) => `- ${s.titulo} .......... ${i + 4}`);
     const indiceMarkdown = `## Índice\n\n${indiceLinhas.join("\n")}`;
 
     const fullContent = [indiceMarkdown, ...sections.map((s) => s.markdown)].join("\n\n");

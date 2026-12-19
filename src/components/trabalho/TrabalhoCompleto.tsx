@@ -1,6 +1,6 @@
 import React, { useRef, useCallback, useState } from "react";
 import PaginaA4 from "./PaginaA4";
-import CapaPage from "./CapaPage";
+import CapaPage, { FolhaRostoPage } from "./CapaPage";
 import EditableSection, { type EditedSection } from "./EditableSection";
 import FloatingToolbar from "./FloatingToolbar";
 import { parseTrabalhoSections, renderMarkdownToHTML } from "@/lib/trabalho-parser";
@@ -107,6 +107,10 @@ const TrabalhoCompleto: React.FC<TrabalhoCompletoProps> = ({ conteudo, coverData
       {/* PÁGINA 1 — CAPA */}
       <PaginaA4 tipo="capa">
         <CapaPage data={coverData} capaImageUrl={capaImageUrl} logoUrl={logoUrl} />
+      </PaginaA4>
+
+      <PaginaA4 tipo="capa">
+        <FolhaRostoPage data={coverData} />
       </PaginaA4>
 
       {/* DEMAIS PÁGINAS */}

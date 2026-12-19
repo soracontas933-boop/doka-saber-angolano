@@ -226,6 +226,22 @@ function createCoverPageParagraphs(data: CoverPageData, coatOfArmsBuffer: DocxIm
   return paragraphs;
 }
 
+function createTitlePageParagraphs(data: CoverPageData): Paragraph[] {
+  const font = "Times New Roman";
+  return [
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 300, after: 40 }, children: [new TextRun({ text: "República de Angola", size: 22, font })] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 40 }, children: [new TextRun({ text: "Ministério da Educação", size: 22, font })] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 900 }, children: [new TextRun({ text: toSafeDocx(data.nomeEscola), size: 22, font })] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 300, after: 200 }, children: [new TextRun({ text: toSafeDocx(data.tipoTrabalho).toUpperCase(), bold: true, size: 34, font })] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 900 }, children: [new TextRun({ text: toSafeDocx(data.tema).toUpperCase(), size: 26, font })] }),
+    new Paragraph({ alignment: AlignmentType.RIGHT, spacing: { before: 300, after: 300 }, indent: { left: 2200 }, children: [new TextRun({ text: `Trabalho de pesquisa apresentado à disciplina de ${toSafeDocx(data.disciplina) || "________________"} como requisito parcial para obtenção de nota, sob orientação do(a) Prof.(a) ${toSafeDocx(data.nomeDocente) || "________________"}.`, size: 22, font })] }),
+    new Paragraph({ spacing: { before: 400 }, children: [new TextRun({ text: `${data.modalidade === "grupo" ? "Integrantes" : "Nome"}: ${data.modalidade === "grupo" ? (data.nomesIntegrantes || []).filter(Boolean).join("; ") : toSafeDocx(data.nomeAluno)}`, size: 22, font })] }),
+    new Paragraph({ children: [new TextRun({ text: `Classe: ${toSafeDocx(data.classe)}   Turma: ${toSafeDocx(data.turma)}   Curso: ${toSafeDocx(data.curso)}`, size: 22, font })] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 900 }, children: [new TextRun({ text: `${toSafeDocx(data.localidade) || "Luanda - Angola"}, ${toSafeDocx(data.anoLectivo)}`, size: 20, font })] }),
+    new Paragraph({ children: [new PageBreak()] }),
+  ];
+}
+
 function stripMarkdownInline(value: string): string {
   return sanitizeTextForDocx(value
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
@@ -429,6 +445,7 @@ export async function exportToWord(content: string, filename: string, coverData?
 
     const coatOfArmsBuffer = await fetchImageAsBuffer(ANGOLA_COAT_OF_ARMS_URL);
     const coverParagraphs = coverData ? createCoverPageParagraphs(coverData, coatOfArmsBuffer) : [];
+    const titlePageParagraphs = coverData ? createTitlePageParagraphs(coverData) : [];
     const contentParagraphs = await parseMarkdownToParagraphs(normalizedContent);
 
     const doc = new Document({
@@ -436,7 +453,7 @@ export async function exportToWord(content: string, filename: string, coverData?
         {
           properties: {
             page: {
-              margin: { top: 1440, bottom: 1440, left: 1440, right: 1440 },
+              margin: { top: 1701, bottom: 1134, left: 1701, right: 1134 },
               borders: coverData
                 ? {
                     pageBorderTop: { style: BorderStyle.DOUBLE, size: 6, space: 24, color: "000080" },
@@ -447,7 +464,7 @@ export async function exportToWord(content: string, filename: string, coverData?
                 : undefined,
             },
           },
-          children: [...coverParagraphs, ...contentParagraphs],
+          children: [...coverParagraphs, ...titlePageParagraphs, ...contentParagraphs],
         },
       ],
     });
@@ -620,6 +637,7 @@ export async function exportToPDF(content: string, filename: string, coverData?:
 
   try {
     let coverHtml = "";
+    let titlePageHtml = "";
     if (coverData) {
       let cover = generateCoverPageHTML(coverData);
       const coatDataUrl = await imageToDataUrl(ANGOLA_COAT_OF_ARMS_URL);
@@ -631,6 +649,7 @@ export async function exportToPDF(content: string, filename: string, coverData?:
       }
 
       coverHtml = cover;
+      titlePageHtml = `<div data-pdf-section style="min-height:1050px;padding:70px 55px;font-family:'Times New Roman',serif;background:#fff;page-break-after:always;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;"><div style="text-align:center;margin-bottom:120px;"><p style="margin:4px;font-size:13pt;">República de Angola</p><p style="margin:4px;font-size:13pt;">Ministério da Educação</p><p style="margin:4px;font-size:13pt;">${escapeHtml(coverData.nomeEscola || "")}</p></div><h1 style="font-size:24pt;text-align:center;margin:0 0 18px;">${escapeHtml(coverData.tipoTrabalho.toUpperCase())}</h1><h2 style="font-size:16pt;text-align:center;font-weight:normal;margin:0 0 110px;">${escapeHtml(coverData.tema.toUpperCase())}</h2><p style="width:70%;align-self:flex-end;border-left:3px solid #1d4ed8;padding:14px 18px;font-size:12pt;line-height:1.6;text-align:justify;">Trabalho de pesquisa apresentado à disciplina de <strong>${escapeHtml(coverData.disciplina || "________________")}</strong> como requisito parcial para obtenção de nota, sob orientação do(a) Prof.(a) <strong>${escapeHtml(coverData.nomeDocente || "________________")}</strong>.</p><p style="margin-top:auto;font-size:10pt;">${escapeHtml(coverData.localidade || "Luanda - Angola")}, ${escapeHtml(coverData.anoLectivo || "")}</p></div>`;
     }
 
     const sections = parseTrabalhoSections(content);
@@ -640,7 +659,7 @@ export async function exportToPDF(content: string, filename: string, coverData?:
           <h2 style="font-size:16pt;text-align:center;text-transform:uppercase;margin:0 0 6px;letter-spacing:1px;break-inside:avoid;">${escapeHtml(section.tipo === "indice" ? "ÍNDICE" : section.tipo === "introducao" ? "INTRODUÇÃO" : section.tipo === "conclusao" ? "CONCLUSÃO" : section.tipo === "bibliografia" ? "BIBLIOGRAFIA" : section.titulo)}</h2>
           <div style="width:60%;height:2px;background:#000;margin:0 auto 20px;"></div>
           ${buildPdfBodyHtml(section.conteudo)}
-          ${section.numero ? `<div style="position:absolute;right:50px;bottom:30px;font-size:10pt;color:#86868B;">${section.numero}</div>` : ""}
+          ${section.numero && section.numero >= 4 ? `<div style="position:absolute;right:50px;bottom:30px;font-size:10pt;color:#86868B;">${section.numero}</div>` : ""}
         </div>
       `).join("")
       : `
@@ -650,12 +669,12 @@ export async function exportToPDF(content: string, filename: string, coverData?:
       `;
 
     await exportHtmlToPdf({
-      html: `${coverHtml}${bodyHtml}`,
+      html: `${coverHtml}${titlePageHtml}${bodyHtml}`,
       filename: `${filename}.pdf`,
       overlayMessage: "A gerar ficheiro PDF...",
       containerWidth: 794,
       padding: "0",
-      maxPages: Math.max(1, (coverData ? 1 : 0) + (sections.length || Math.ceil(normalizedContent.length / 2200))),
+      maxPages: Math.max(1, (coverData ? 2 : 0) + (sections.length || Math.ceil(normalizedContent.length / 2200))),
     });
   } catch (err) {
     console.error("PDF export error:", err);
