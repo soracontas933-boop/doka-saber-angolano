@@ -136,7 +136,7 @@ const TrabalhoCompleto: React.FC<TrabalhoCompletoProps> = ({ conteudo, coverData
               tipo={section.tipo}
             />
           )}
-          {section.tipo === "capitulo" && onContentChange && (
+          {section.tipo === "capitulo" && onContentChange && !/!\[[^\]]*\]\(https?:\/\/[^\s)]+\)/.test(section.conteudo) && (
             <WikimediaImagePicker
               title={section.titulo}
               content={section.conteudo}

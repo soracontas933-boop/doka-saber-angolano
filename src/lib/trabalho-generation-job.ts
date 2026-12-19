@@ -1,6 +1,7 @@
 import { generateWithGroq, prompts, DOKA_SYSTEM_PROMPT } from "@/lib/ai-service";
 import type { Subtema } from "@/components/trabalho/SubtemasEditor";
 import { validarBibliografia } from "@/lib/referencias-reais";
+import { createWikimediaMarkdown, searchWikimediaCommons } from "@/lib/wikimedia-commons";
 
 export interface TrabalhoGenerationInput {
   tema: string;
@@ -111,6 +112,26 @@ async function generateSubtemaContent(
 
   let content = await generateWithGroq(DOKA_SYSTEM_PROMPT, prompt, Math.max(6000, targetWords * 2), 0.62);
   if (subtema.tipo === "bibliografia") content = validarBibliografia(content, input.disciplina);
+
+  // As imagens não devem ficar apenas como uma recomendação textual. Quando o
+  // utilizador pede elementos visuais, procura e incorpora uma imagem real com
+  // atribuição verificável; se a pesquisa falhar, o texto continua disponível.
+  if (subtema.tipo === "capitulo" && input.elementosVisuais > 0 && !/!\[[^\]]*\]\(https?:\/\/[^\s)]+\)/.test(content)) {
+    try {
+      const results = await searchWikimediaCommons(
+        subtema.titulo,
+        content.slice(0, 2500),
+        input.disciplina,
+        input.classe,
+      );
+      const verified = results.find((result) => result.hasVerifiedAttribution);
+      if (verified) {
+        content = `${content.trim()}\n\n${createWikimediaMarkdown(verified)}`;
+      }
+    } catch (error) {
+      console.warn("Não foi possível incorporar uma imagem Wikimedia neste capítulo:", error);
+    }
+  }
 
   return content;
 }
