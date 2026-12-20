@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Users, FileText, Zap, ShieldCheck, BarChart3, Activity, CreditCard, UserCheck, RefreshCw, Search, TrendingUp, Eye, Phone, Mail, User, Globe, Receipt, ImageIcon, Crown, Smartphone, Library, SlidersHorizontal, Download, Megaphone, ChevronLeft, ChevronRight, History, Cpu,  } from "lucide-react";
+import { Users, FileText, BookOpen, Zap, ShieldCheck, BarChart3, Activity, CreditCard, UserCheck, RefreshCw, Search, TrendingUp, Eye, Phone, Mail, User, Globe, Receipt, ImageIcon, Crown, Smartphone, Library, SlidersHorizontal, Download, Megaphone, ChevronLeft, ChevronRight, History, Cpu,  } from "lucide-react";
 import { DelleLoader } from "@/components/DelleLoader";
 import { supabase } from "@/integrations/supabase/client";
 import AdminPaymentsTab from "@/components/AdminPaymentsTab";
@@ -12,6 +12,7 @@ import AdminLandingTabNew from "@/components/AdminLandingTabNew";
 import AdminLivrariaTab from "@/components/AdminLivrariaTab";
 import AdminFeaturesTab from "@/components/AdminFeaturesTab";
 import AdminDownloadsTab from "@/components/AdminDownloadsTab";
+import AdminCursosTab from "@/components/AdminCursosTab";
 import { useAdmin } from "@/hooks/use-admin";
 import { PLAN_CONFIGS, type PlanKey } from "@/hooks/use-user-plan";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -654,6 +655,9 @@ const AdminPanelPage = () => {
           <TabsTrigger value="livraria" className="gap-2">
             <Library className="h-4 w-4" /> Livraria
           </TabsTrigger>
+          <TabsTrigger value="cursos" className="gap-2">
+            <BookOpen className="h-4 w-4" /> Cursos
+          </TabsTrigger>
           <TabsTrigger value="features" className="gap-2">
             <SlidersHorizontal className="h-4 w-4" /> Funcionalidades
           </TabsTrigger>
@@ -937,6 +941,10 @@ const AdminPanelPage = () => {
 
         <TabsContent value="livraria">
           <AdminLivrariaTab />
+        </TabsContent>
+
+        <TabsContent value="cursos">
+          <AdminCursosTab />
         </TabsContent>
 
         <TabsContent value="features">

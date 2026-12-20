@@ -38,6 +38,8 @@ import NotFound from "@/pages/NotFound";
 import RootRedirect from "@/components/RootRedirect";
 import CreditosPage from "@/pages/CreditosPage";
 import GeradorMediaPage from "@/pages/GeradorMediaPage";
+import CursosPage from "@/pages/CursosPage";
+import CursoDetalhePage from "@/pages/CursoDetalhePage";
 import NoCreditsModal from "@/components/NoCreditsModal";
 import SupportNotification from "@/components/SupportNotification";
 import WelcomeGreeting from "@/components/WelcomeGreeting";
@@ -94,6 +96,8 @@ const App = () => (
                 <Route path="/apresentacao-delle" element={withErrorBoundary(<ApresentacaoDellePage />, "Apresentações Delle")} />
                 <Route path="/livraria" element={withErrorBoundary(<LivrariaPage />, "Livraria")} />
                 <Route path="/minha-biblioteca" element={withErrorBoundary(<MinhaBibliotecaPage />, "Minha Biblioteca")} />
+                <Route path="/cursos" element={withErrorBoundary(<CursosPage />, "Cursos")} />
+                <Route path="/cursos/:id" element={withErrorBoundary(<CursoDetalhePage />, "Detalhe do Curso")} />
                 <Route path="/faturamento" element={withErrorBoundary(<FaturamentoPage />, "Faturamento")} />
               </Route>
             </Route>
