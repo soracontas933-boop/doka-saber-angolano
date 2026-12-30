@@ -22,6 +22,7 @@ import { exportMultiPagePdf } from "@/lib/multi-page-pdf";
 import TrabalhoCompleto from "@/components/trabalho/TrabalhoCompleto";
 import SubtemasEditor, { type Subtema } from "@/components/trabalho/SubtemasEditor";
 import { saveProject } from "@/lib/save-project";
+import { enrichIllustrationMarkers } from "@/lib/illustrations";
 
 const disciplinas = [
   "Português", "Matemática", "História", "Geografia", "Biologia",
@@ -69,6 +70,7 @@ const TrabalhoPage = () => {
   const [numero, setNumero] = useLocalStorage("doka_trabalho_numero", "");
   const [curso, setCurso] = useLocalStorage("doka_trabalho_curso", "");
   const [elementosVisuais, setElementosVisuais] = useLocalStorage("doka_trabalho_elementosVisuais", 2);
+  const [instrucoesExtras, setInstrucoesExtras] = useLocalStorage("doka_trabalho_instrucoesExtras", "");
   const [tipoCapa, setTipoCapa] = useLocalStorage<"padrao" | "upload" | "personalizada">("doka_trabalho_tipoCapa", "padrao");
   const [capaUpload, setCapaUpload] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
@@ -213,6 +215,7 @@ const TrabalhoPage = () => {
         contexto: contexto || undefined,
         bibliografia,
         incluirCitacoes: trabalhoSettings.incluirCitacoes,
+        instrucoesExtras: instrucoesExtras || undefined,
       });
 
       const conteudo = await generateWithGroq(DOKA_SYSTEM_PROMPT, prompt, 6000, 0.7);
@@ -279,7 +282,9 @@ const TrabalhoPage = () => {
     const indiceLinhas = sections.map((s, i) => `- ${s.titulo} .......... ${i + 3}`);
     const indiceMarkdown = `## Índice\n\n${indiceLinhas.join("\n")}`;
 
-    const fullContent = [indiceMarkdown, ...sections.map((s) => s.markdown)].join("\n\n");
+    const rawContent = [indiceMarkdown, ...sections.map((s) => s.markdown)].join("\n\n");
+    setEtapa("A procurar ilustrações relevantes...");
+    const fullContent = await enrichIllustrationMarkers(rawContent);
 
     // Generate cover image
     let capaUrl: string | null = null;
@@ -610,6 +615,24 @@ const TrabalhoPage = () => {
                 Capa personalizada gerada pela IA com design exclusivo.
               </p>
             )}
+          </div>
+
+          {/* Instruções extras e ilustrações */}
+          <div className="bg-card md:bg-card border border-border/50 md:border-border rounded-2xl p-3 sm:p-6 shadow-sm md:shadow-card space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="instrucoes-extras" className="text-foreground text-xs font-semibold">Instruções extras (opcional)</Label>
+              <span className="text-[10px] text-muted-foreground">{instrucoesExtras.length}/1000</span>
+            </div>
+            <textarea
+              id="instrucoes-extras"
+              value={instrucoesExtras}
+              onChange={(e) => setInstrucoesExtras(e.target.value.slice(0, 1000))}
+              maxLength={1000}
+              rows={4}
+              placeholder="Ex.: quero uma ilustração quando falares de célula procariota e outra de célula eucariota. Sem imagens decorativas."
+              className="w-full resize-y rounded-xl border border-input bg-muted/50 px-3 py-2.5 text-xs leading-5 text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+            />
+            <p className="text-[10px] leading-4 text-muted-foreground">A Doka pesquisa ilustrações educativas relacionadas com cada assunto e apresenta a fonte, o autor e a licença.</p>
           </div>
 
           {/* Formatação do Trabalho */}

@@ -213,7 +213,7 @@ function createCoverPageParagraphs(data: CoverPageData, coatOfArmsBuffer: ArrayB
   return paragraphs;
 }
 
-function parseMarkdownToParagraphs(markdown: string): Paragraph[] {
+async function parseMarkdownToParagraphs(markdown: string): Promise<Paragraph[]> {
   const lines = normalizeExportText(markdown).split("\n");
   const paragraphs: Paragraph[] = [];
 
@@ -221,6 +221,20 @@ function parseMarkdownToParagraphs(markdown: string): Paragraph[] {
     const trimmed = line.trim();
     if (!trimmed) {
       paragraphs.push(new Paragraph({ text: "" }));
+      continue;
+    }
+
+    const imageMatch = trimmed.match(/^!\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+    if (imageMatch) {
+      const imageBuffer = await fetchImageAsBuffer(imageMatch[2]);
+      if (imageBuffer) {
+        const extension = imageMatch[2].split(/[?#]/)[0].toLowerCase().match(/\.(jpg|jpeg|gif|bmp|png)$/)?.[1] || "png";
+        paragraphs.push(new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { before: 160, after: 80 },
+          children: [new ImageRun({ data: imageBuffer, transformation: { width: 420, height: 250 }, type: extension === "jpeg" ? "jpg" : extension })],
+        }));
+      }
       continue;
     }
 
@@ -328,7 +342,7 @@ export async function exportToWord(content: string, filename: string, coverData?
 
     const coatOfArmsBuffer = await fetchImageAsBuffer(ANGOLA_COAT_OF_ARMS_URL);
     const coverParagraphs = coverData ? createCoverPageParagraphs(coverData, coatOfArmsBuffer) : [];
-    const contentParagraphs = parseMarkdownToParagraphs(normalizedContent);
+    const contentParagraphs = await parseMarkdownToParagraphs(normalizedContent);
 
     const doc = new Document({
       sections: [
@@ -451,6 +465,13 @@ function buildPdfBodyHtml(content: string): string {
     if (!line) {
       closeList();
       chunks.push('<div style="height:8px"></div>');
+      continue;
+    }
+
+    const imageMatch = line.match(/^!\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+    if (imageMatch) {
+      closeList();
+      chunks.push(`<figure data-pdf-section style="width:80%;margin:14px auto;text-align:center;border:1px solid #bfdbfe;border-radius:10px;padding:10px;break-inside:avoid;"><img src="${imageMatch[2]}" alt="${imageMatch[1]}" crossorigin="anonymous" style="max-width:100%;max-height:260px;object-fit:contain;border-radius:6px;" /><figcaption style="font-size:9pt;color:#475569;margin-top:6px;">${applyInlineBold(imageMatch[1])}</figcaption></figure>`);
       continue;
     }
 

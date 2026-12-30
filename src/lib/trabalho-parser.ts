@@ -145,6 +145,9 @@ export function renderMarkdownToHTML(content: string): string {
     .replace(/>/g, "&gt;");
 
   let html = escaped
+    .replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/g, (_match, alt: string, url: string) =>
+      `<figure class="trabalho-ilustracao"><img src="${url}" alt="${alt}" loading="lazy" referrerpolicy="no-referrer" /><figcaption>${alt}</figcaption></figure>`
+    )
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/\*([^*]+)\*/g, "<em>$1</em>")
     .replace(/^####\s+(.+)$/gm, '<h4 class="secao-subtitulo-4">$1</h4>')
