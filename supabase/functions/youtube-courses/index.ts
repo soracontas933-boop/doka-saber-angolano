@@ -33,6 +33,7 @@ serve(async (req) => {
     const selected = requestedCategory === "Todas" ? categories : categories.filter((item) => item.name === requestedCategory);
     const perCategory = Math.max(4, Math.ceil(limit / Math.max(selected.length, 1)));
     const found: any[] = [];
+    const providerErrors: string[] = [];
 
     for (const category of selected) {
       const search = new URL("https://www.googleapis.com/youtube/v3/search");
@@ -47,7 +48,11 @@ serve(async (req) => {
       search.searchParams.set("order", "relevance");
       search.searchParams.set("relevanceLanguage", "pt");
       const response = await fetch(search);
-      if (!response.ok) continue;
+      if (!response.ok) {
+        const details = await response.text().catch(() => "");
+        providerErrors.push(`${category.name}: HTTP ${response.status} ${details.slice(0, 240)}`);
+        continue;
+      }
       const data = await response.json();
       for (const item of data.items || []) {
         const videoId = item.id?.videoId;
@@ -69,7 +74,10 @@ serve(async (req) => {
       }
     }
 
-    return json({ courses: found.slice(0, limit), categories: categories.map((item) => item.name), refreshed_at: new Date().toISOString() });
+    if (found.length === 0 && providerErrors.length > 0) {
+      return json({ error: "A YouTube API não devolveu cursos.", details: providerErrors.slice(0, 3), categories: categories.map((item) => item.name) }, 502);
+    }
+    return json({ courses: found.slice(0, limit), categories: categories.map((item) => item.name), refreshed_at: new Date().toISOString(), warnings: providerErrors.slice(0, 3) });
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "Falha ao carregar cursos" }, 500);
   }

@@ -20,7 +20,7 @@ select cron.schedule(
   '15 2 * * *',
   $$
     select net.http_post(
-      url := 'https://ocvzyaudtjtntkcttgsw.supabase.co/functions/v1/youtube-course-sync',
+      url := 'https://vugdiojmnnembcgvggql.supabase.co/functions/v1/youtube-course-sync',
       headers := '{"Content-Type":"application/json"}'::jsonb,
       body := '{"limit":50}'::jsonb
     );

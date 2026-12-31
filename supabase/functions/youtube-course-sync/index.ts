@@ -25,6 +25,7 @@ serve(async (req) => {
     const limit = Math.min(Math.max(Number(body.limit) || 50, 10), 50);
     const perCategory = Math.max(4, Math.ceil(limit / categories.length));
     const courses: any[] = [];
+    const providerErrors: string[] = [];
 
     for (const category of categories) {
       const url = new URL("https://www.googleapis.com/youtube/v3/search");
@@ -33,7 +34,11 @@ serve(async (req) => {
       url.searchParams.set("videoEmbeddable", "true"); url.searchParams.set("videoSyndicated", "true"); url.searchParams.set("videoDuration", "long");
       url.searchParams.set("order", "relevance"); url.searchParams.set("relevanceLanguage", "pt");
       const result = await fetch(url);
-      if (!result.ok) continue;
+      if (!result.ok) {
+        const details = await result.text().catch(() => "");
+        providerErrors.push(`${category.name}: HTTP ${result.status} ${details.slice(0, 240)}`);
+        continue;
+      }
       const data = await result.json();
       for (const item of data.items || []) {
         const videoId = item.id?.videoId;
@@ -49,7 +54,10 @@ serve(async (req) => {
 
     const { error } = courses.length ? await supabase.from("courses").upsert(courses, { onConflict: "youtube_video_id", ignoreDuplicates: false }) : { error: null };
     if (error) return response({ error: error.message }, 500);
-    return response({ imported: courses.length, ran_at: new Date().toISOString() });
+    if (courses.length === 0 && providerErrors.length > 0) {
+      return response({ error: "A YouTube API não devolveu cursos.", details: providerErrors.slice(0, 3) }, 502);
+    }
+    return response({ imported: courses.length, ran_at: new Date().toISOString(), warnings: providerErrors.slice(0, 3) });
   } catch (error) {
     return response({ error: error instanceof Error ? error.message : "Falha na sincronização" }, 500);
   }
